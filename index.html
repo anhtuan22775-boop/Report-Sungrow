@@ -126,12 +126,14 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--ink);box
 .seg .dot{width:9px;height:9px;border-radius:50%;background:var(--c)}
 .seg button.on{background:var(--c);color:var(--on-ink)}
 .seg button.on .dot{background:var(--on-ink)}
-details.cust{border:1px dashed var(--line-2);border-radius:10px;padding:0 12px}
-details.cust summary{cursor:pointer;padding:11px 0;font-size:14px;font-weight:600;color:var(--ink-2);list-style:none;display:flex;align-items:center;gap:8px}
+/* Thông tin khách hàng: nhãn thẳng cột với các mục khác, dấu + ở sau chữ */
+details.cust{border:0;padding:0;min-width:0}
+details.cust summary{cursor:pointer;padding:0;font-size:14px;font-weight:600;color:var(--ink-2);list-style:none;display:inline-flex;align-items:center;gap:8px;user-select:none}
 details.cust summary::-webkit-details-marker{display:none}
-details.cust summary::before{content:"+";display:inline-grid;place-items:center;width:20px;height:20px;border-radius:6px;background:var(--navy-soft);font-weight:700}
-details.cust[open] summary::before{content:"–"}
-.cust-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding-bottom:12px}
+details.cust summary::after{content:"+";display:inline-grid;place-items:center;width:20px;height:20px;border-radius:6px;background:var(--navy-soft);color:var(--ink);font-weight:700;line-height:1;transition:background .15s,color .15s}
+details.cust summary:hover::after{background:var(--sun-soft);color:var(--sun-ink)}
+details.cust[open] summary::after{content:"–"}
+.cust-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:8px}
 .cust-grid .wide{grid-column:1/-1}
 .form-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .form-actions .btn{flex:1}
@@ -1038,14 +1040,15 @@ function JobForm(root, pfx){
     '<div class="field"><div class="lbl">Trạng thái</div><div class="seg" data-k="status"></div></div>' +
     '<div class="field"><label class="lbl" for="' + pfx + 'Desc">Mô tả công việc</label>' +
       '<textarea id="' + pfx + 'Desc" rows="3" placeholder="VD: SG125CX-P2 A2240602256 – kiểm tra lỗi 039"></textarea></div>' +
-    '<div class="field"><div class="lbl">Nhân sự <small>Có thể chọn nhiều nhân sự</small></div><div class="choices" data-k="people"></div></div>' +
-    '<details class="cust" id="' + pfx + 'Cust"><summary>Thông tin khách hàng <small>(không bắt buộc)</small></summary>' +
+    '<details class="cust" id="' + pfx + 'Cust"><summary>Thông tin khách hàng</summary>' +
       '<div class="cust-grid">' +
         '<label class="f">Công ty<input type="text" id="' + pfx + 'Company" placeholder="Tên công ty / đại lý"></label>' +
         '<label class="f">Người liên hệ<input type="text" id="' + pfx + 'Cname" placeholder="Tên người liên hệ"></label>' +
         '<div class="f via"><span>Liên hệ qua</span><div class="choices" data-k="via"></div></div>' +
         '<label class="f wide">Ghi chú<textarea id="' + pfx + 'Contact" rows="2" placeholder="VD: 0834853797 – Inverter SG110CX báo lỗi 039"></textarea></label>' +
-      '</div></details></div>';
+      '</div></details>' +
+    '<div class="field"><div class="lbl">Nhân sự <small>Có thể chọn nhiều nhân sự</small></div><div class="choices" data-k="people"></div></div>' +
+    '</div>';
   // Tự viết hoa chữ cái đầu khi gõ (bỏ qua lúc bộ gõ đang ghép chữ, làm lại khi ghép xong / rời ô)
   const capT = e => { if (e.target.matches('#' + pfx + 'Desc,#' + pfx + 'Company,#' + pfx + 'Cname,#' + pfx + 'Contact') && !e.isComposing) capField(e.target); };
   root.addEventListener('input', capT); root.addEventListener('compositionend', capT); root.addEventListener('focusout', capT);
