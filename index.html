@@ -501,6 +501,8 @@ input,select,textarea{transition:border-color .16s ease,box-shadow .16s ease}
   background-size:260% 100%;background-repeat:no-repeat;background-position:100% 0}
 body.syncing .lshine i{opacity:1;animation:lshine 1.15s cubic-bezier(.4,0,.2,1) infinite}
 @keyframes lshine{from{background-position:100% 0}to{background-position:0% 0}}
+/* Hiệu ứng đồng bộ là dấu hiệu đang tải: vẫn chạy kể cả khi máy bật "giảm chuyển động" (Windows tắt Animation effects) */
+@media (prefers-reduced-motion:reduce){body.syncing .lshine i{animation-duration:1.15s!important;animation-iteration-count:infinite!important}}
 @keyframes slide{from{transform:translateX(-100%)}to{transform:translateX(300%)}}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:80;
   display:flex;align-items:center;gap:14px;max-width:calc(100% - 32px);background:var(--ink);color:var(--on-ink);border-radius:12px;padding:11px 16px;font-size:14px;font-weight:500;box-shadow:var(--shadow)}
