@@ -493,6 +493,16 @@ input,select,textarea{transition:border-color .16s ease,box-shadow .16s ease}
 /* Thanh bận + thông báo */
 #busy{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;height:3px;z-index:70;overflow:hidden;pointer-events:none}
 #busy::after{content:"";position:absolute;inset:0 auto 0 0;width:35%;background:var(--sun);animation:slide 1s ease-in-out infinite}
+/* Nút gọi Sungrow AI (nổi góc phải dưới) */
+.ai-fab{position:fixed;z-index:25;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(78px + env(safe-area-inset-bottom,0px));
+  display:inline-flex;align-items:center;gap:8px;height:48px;padding:0 16px 0 14px;border-radius:999px;background:var(--sun);color:#fff;
+  font-weight:700;font-size:14.5px;text-decoration:none;box-shadow:0 6px 18px rgba(240,120,0,.35),0 2px 6px rgba(31,35,41,.12);
+  transition:transform .15s ease,box-shadow .15s ease,background .15s}
+.ai-fab svg{width:22px;height:22px;flex:none}
+.ai-fab:hover{background:var(--sun-dark);box-shadow:0 10px 24px rgba(240,120,0,.42),0 2px 6px rgba(31,35,41,.14);transform:translateY(-2px)}
+.ai-fab:active{transform:scale(.95)}
+@media (max-width:899px){.ai-fab{width:50px;height:50px;padding:0;justify-content:center}.ai-fab span{display:none}}
+@media (min-width:900px){.ai-fab{bottom:28px;right:max(28px,env(safe-area-inset-right,0px))}}
 /* Đang đồng bộ: chữ SUNGROW có vệt sáng chạy từ trái sang phải (thay cho thanh cam trên cùng) */
 .lshine{position:relative;display:inline-block;flex:none;line-height:0}
 .lshine i{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .2s;
@@ -604,6 +614,7 @@ body.syncing .lshine i{opacity:1;animation:lshine 1.15s cubic-bezier(.4,0,.2,1) 
           <a role="menuitem" href="https://www.sungrowpower.com/vt/vi" target="_blank" rel="noopener">Sungrow Việt Nam</a>
           <a role="menuitem" href="https://support.sungrowpower.com/" target="_blank" rel="noopener">Sungrow Resource Center</a>
           <a role="menuitem" href="https://sungrowvietnam.com.vn/kiemtrabaohanhtaivn/" target="_blank" rel="noopener">Check warranty</a>
+          <a role="menuitem" href="https://supportaiapac.sungrowpower.com/webchat/#/ygWebChat" target="_blank" rel="noopener" data-ai>Sungrow AI</a>
         </div>
       </div>
     </div>
@@ -642,6 +653,7 @@ body.syncing .lshine i{opacity:1;animation:lshine 1.15s cubic-bezier(.4,0,.2,1) 
             <a role="menuitem" href="https://www.sungrowpower.com/vt/vi" target="_blank" rel="noopener">Sungrow Việt Nam</a>
             <a role="menuitem" href="https://support.sungrowpower.com/" target="_blank" rel="noopener">Sungrow Resource Center</a>
             <a role="menuitem" href="https://sungrowvietnam.com.vn/kiemtrabaohanhtaivn/" target="_blank" rel="noopener">Check warranty</a>
+          <a role="menuitem" href="https://supportaiapac.sungrowpower.com/webchat/#/ygWebChat" target="_blank" rel="noopener" data-ai>Sungrow AI</a>
           </div>
         </div>
       </div>
@@ -688,6 +700,10 @@ body.syncing .lshine i{opacity:1;animation:lshine 1.15s cubic-bezier(.4,0,.2,1) 
 </div></div>
 
 <main id="main" hidden>
+  <a class="ai-fab" id="aiFab" href="https://supportaiapac.sungrowpower.com/webchat/#/ygWebChat" target="_blank" rel="noopener" data-ai title="Hỏi trợ lý AI của Sungrow (mở trong cửa sổ mới)" aria-label="Hỏi Sungrow AI">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/><path d="M19 15l.8 1.9 1.9.8-1.9.8L19 20.4l-.8-1.9-1.9-.8 1.9-.8z"/><path d="M5 16l.6 1.4L7 18l-1.4.6L5 20l-.6-1.4L3 18l1.4-.6z"/></svg>
+    <span>Hỏi AI</span>
+  </a>
 
   <!-- ============ TAB 1: NHẬP VIỆC ============ -->
   <section class="view" id="v-entry">
@@ -992,6 +1008,18 @@ function busy(on){
   if (busyN > 0) document.body.classList.add('syncing');
   else busyOffT = setTimeout(() => document.body.classList.remove('syncing'), 450);   // giữ thêm chút để vệt sáng chạy hết
 }
+/* Gọi Sungrow AI: máy tính mở cửa sổ chat gọn bên phải màn hình, điện thoại mở tab mới */
+let aiWin = null;
+document.addEventListener('click', e => {
+  const a = e.target.closest('a[data-ai]'); if (!a) return;
+  if (matchMedia('(pointer:coarse)').matches || window.innerWidth < 900) return;   // điện thoại: để mở tab mới như link thường
+  e.preventDefault();
+  if (aiWin && !aiWin.closed) { try { aiWin.focus(); return; } catch(_){} }
+  const w = 440, h = Math.min(760, screen.availHeight - 80);
+  const left = Math.max(0, (screen.availLeft || 0) + screen.availWidth - w - 24), top = (screen.availTop || 0) + 40;
+  aiWin = window.open(a.href, 'sungrowAI', 'popup=yes,width=' + w + ',height=' + h + ',left=' + left + ',top=' + top);
+  if (!aiWin) window.open(a.href, '_blank', 'noopener');   // trình duyệt chặn cửa sổ bật lên: mở tab mới
+});
 /* Bọc logo SUNGROW để tạo vệt sáng chỉ chạy trên nét chữ */
 $$('.brand-logo, .gate-logo').forEach(img => {
   const w = document.createElement('span'); w.className = 'lshine';
