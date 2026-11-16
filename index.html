@@ -1571,7 +1571,11 @@ const XM = {
 };
 function renderXFilters(){ XM.people.setOptions(S.cats.people); XM.status.setOptions(S.cats.statuses); XM.type.setOptions(S.cats.types); }
 /* Dòng mô tả bộ lọc ghi lên ảnh / Excel */
-const filtText = o => [o.person ? 'Nhân sự: ' + o.person : '', o.status ? 'Trạng thái: ' + o.status : '', o.type ? 'Loại việc: ' + o.type : ''].filter(Boolean).join('   ·   ');
+const multiPpl = o => !!(o.people && o.people.length > 1);
+/* Số việc mỗi nhân sự được chọn tham gia (nhiều việc nhất lên đầu) */
+const pplCounts = (items, o) => o.people.map(p => ({ name: p, n: items.filter(i => i.people.indexOf(p) >= 0).length }))
+  .sort((a, b) => b.n - a.n);
+const filtText = o => [o.person && !multiPpl(o) ? 'Nhân sự: ' + o.person : '', o.status ? 'Trạng thái: ' + o.status : '', o.type ? 'Loại việc: ' + o.type : ''].filter(Boolean).join('   ·   ');
 function fillFilters(){
   fillPeopleSelect($('#lPerson')); renderXFilters(); fillPeopleSelect($('#dPerson'));
   const ds = $('#dStatus'), dv = ds.value;
@@ -1888,7 +1892,11 @@ async function buildImages(items, o){
   });
   // chia trang
   const SUMH = 150 + 30 + 42 + 18;
-  const start1 = 240 + 36 + SUMH + 36, startN = 132 + 32, limit = IMG.MAXH - IMG.FOOT - 24;
+  const pcs = multiPpl(o) ? pplCounts(items, o) : [];
+  scratch.font = fnt(600, 25);
+  const pplLines = pcs.length ? clip(scratch, wrap(scratch, 'Theo nhân sự:  ' + pcs.map(x => x.name + ' ' + x.n + ' việc').join('   ·   '), W - 2 * P), 4, W - 2 * P) : [];
+  const PPLH = pplLines.length ? pplLines.length * 38 + 18 : 0;
+  const start1 = 240 + 36 + SUMH + 36 + PPLH, startN = 132 + 32, limit = IMG.MAXH - IMG.FOOT - 24;
   const pages = []; let cur = { blocks: [], y: start1 }; let curDay = null;
   for (let i = 0; i < blocks.length; i++) {
     const b = blocks[i];
@@ -1919,8 +1927,8 @@ async function buildImages(items, o){
   const stamp = p2(now.getHours()) + ':' + p2(now.getMinutes()) + ', ' + dmy(iso(now));
   const head = {
     title: o.title || 'BÁO CÁO CÔNG VIỆC NGÀY',
-    rangeText: multi ? 'Từ ' + fmtDay(o.from) + ' đến ' + fmtDay(o.to) : fmtDay(o.from),
-    metaText: (filtText(o).replace(/   ·   /g, ' · ') || 'Tất cả nhân sự') + ' · ' + items.length + ' việc' + (multi ? ' · ' + dates.length + ' ngày có việc' : '')
+    rangeText: multi ? 'Từ ' + dmy(o.from) + ' đến ' + dmy(o.to) : fmtDay(o.from),
+    metaText: (filtText(o).replace(/   ·   /g, ' · ') || (multiPpl(o) ? o.people.length + ' nhân sự' : 'Tất cả nhân sự')) + ' · ' + items.length + ' việc' + (multi ? ' · ' + dates.length + ' ngày có việc' : '')
   };
   const out = [];
   const scale = 1; // 1080px thật
@@ -1933,7 +1941,11 @@ async function buildImages(items, o){
     ctx.fillStyle = C.paper; ctx.fillRect(0, 0, W, H);
     const big = pi === 0;
     const hh = drawHeader(ctx, head, pi + 1, pages.length, big);
-    if (big) drawSummary(ctx, sum, hh + 36);
+    if (big) {
+      drawSummary(ctx, sum, hh + 36);
+      if (pplLines.length) { ctx.font = fnt(600, 25); ctx.fillStyle = C.ink2; ctx.textBaseline = 'top';
+        pplLines.forEach((l, k) => ctx.fillText(l, P, hh + 36 + SUMH + 36 + k * 38)); }
+    }
     pg.blocks.forEach(b => { if (b.kind === 'day') drawDaySep(ctx, b, b.y); else drawItem(ctx, b, b.y, b.idx); });
     drawFooter(ctx, H, pi + 1, pages.length, stamp);
     out.push(cv);
@@ -1982,7 +1994,8 @@ async function buildTableImages(items, o){
   const RH = 46, BAND1 = 150, BANDN = 100, HDR = 52, LABEL = 46;
   const leftRows = 2 + 1 + 1 + sts.length;
   const leftH = leftRows * RH;
-  const SUMH = leftH;
+  const pcs = multiPpl(o) ? pplCounts(items, o) : [];
+  const SUMH = Math.max(leftH, pcs.length ? (3 + pcs.length) * RH : 0);
   const start1 = BAND1 + 30 + SUMH + 34 + LABEL + HDR, startN = BANDN + 26 + LABEL + HDR, limit = MAXH - FOOT - 24;
 
   const pages = []; let cur = { rows: [], y: start1 };
@@ -1995,7 +2008,7 @@ async function buildTableImages(items, o){
   const now = new Date(), stamp = p2(now.getHours()) + ':' + p2(now.getMinutes()) + ', ' + dmy(iso(now));
   const multi = o.from !== o.to;
   const title = o.title || 'BÁO CÁO CÔNG VIỆC NGÀY';
-  const rangeText = (multi ? 'Từ ' + fmtDay(o.from) + ' đến ' + fmtDay(o.to) : fmtDay(o.from)) + (filtText(o) ? '   ·   ' + filtText(o) : '');
+  const rangeText = (multi ? 'Từ ' + dmy(o.from) + ' đến ' + dmy(o.to) : fmtDay(o.from)) + (filtText(o) ? '   ·   ' + filtText(o) : '');
 
   function txt(ctx, s, x, y, f, color, al){ ctx.font = f; ctx.fillStyle = color; ctx.textAlign = al || 'left'; ctx.fillText(s, x, y); ctx.textAlign = 'left'; }
   function box(ctx, x, y, w, h, fill){ if (fill) { ctx.fillStyle = fill; ctx.fillRect(x, y, w, h); } ctx.strokeStyle = C.line2; ctx.lineWidth = 1.5; ctx.strokeRect(x + .75, y + .75, w - 1.5, h - 1.5); }
@@ -2039,6 +2052,20 @@ async function buildTableImages(items, o){
         cellText(ctx, r[0], lx, ry, w1, RH, fnt(700, 22), col ? '#FFFFFF' : C.ink, 'l');
         cellText(ctx, r[1], lx + w1, ry, w2, RH, fnt(800, 24), col || C.ink, 'c');
       });
+      // Bảng số việc theo nhân sự đã chọn (phải) – chỉ khi chọn từ 2 nhân sự
+      if (pcs.length) {
+        const px = lx + w1 + w2 + 48, pw1 = 340, pw2 = 170, py = y + 2 * RH;
+        box(ctx, px, py, pw1, RH, C.navySoft); box(ctx, px + pw1, py, pw2, RH, C.navySoft);
+        cellText(ctx, 'Nhân sự', px, py, pw1, RH, fnt(800, 22), C.ink, 'l'); cellText(ctx, 'Số việc', px + pw1, py, pw2, RH, fnt(800, 22), C.ink, 'c');
+        ctx.font = fnt(700, 22);
+        pcs.forEach((x, i) => {
+          const ry = py + (i + 1) * RH;
+          box(ctx, px, ry, pw1, RH, '#FFFFFF'); box(ctx, px + pw1, ry, pw2, RH, '#FFFFFF');
+          ctx.font = fnt(700, 22);
+          cellText(ctx, clip(ctx, [x.name], 1, pw1 - 32)[0], px, ry, pw1, RH, fnt(700, 22), C.ink, 'l');
+          cellText(ctx, String(x.n), px + pw1, ry, pw2, RH, fnt(800, 24), C.ink, 'c');
+        });
+      }
       y += SUMH + 34;
     }
     // nhãn bảng + dòng tiêu đề cột
@@ -2095,7 +2122,7 @@ async function exportData(){
   if (pp.length) items = items.filter(i => i.people.some(p => pp.indexOf(p) >= 0));
   if (ps.length) items = items.filter(i => ps.indexOf(i.status) >= 0);
   if (pt.length) items = items.filter(i => pt.indexOf(i.type) >= 0);
-  const opt = { from: f, to: t, person: pp.join(', '), status: ps.join(', '), type: pt.join(', '), title: $('#xTitle').value.trim(), cust: $('#xCust').checked };
+  const opt = { from: f, to: t, person: pp.join(', '), people: pp, status: ps.join(', '), type: pt.join(', '), title: $('#xTitle').value.trim(), cust: $('#xCust').checked };
   return { items: items, opt: opt, base: 'BaoCao_' + f.replace(/-/g, '') + (t !== f ? '-' + t.replace(/-/g, '') : '') };
 }
 const emptyMsg = o => 'Không có công việc nào từ ' + dmy(o.from) + ' đến ' + dmy(o.to) + (o.person || o.status || o.type ? ' khớp bộ lọc đã chọn' : '') + '.';
@@ -2245,11 +2272,11 @@ function buildXlsx(items, o){
 
   const multi = o.from !== o.to;
   bandRow(o.title || 'BÁO CÁO CÔNG VIỆC NGÀY', sTitle, 32);
-  bandRow((multi ? 'Từ ' + fmtDay(o.from) + ' đến ' + fmtDay(o.to) : fmtDay(o.from)) + (filtText(o) ? '   ·   ' + filtText(o) : ''), sSub, 22);
+  bandRow((multi ? 'Từ ' + dmy(o.from) + ' đến ' + dmy(o.to) : fmtDay(o.from)) + (filtText(o) ? '   ·   ' + filtText(o) : ''), sSub, 22);
   r++; row([]);
   kv('Từ ngày', XL.serial(o.from), sLbl, sDate, 'n');
   kv('Đến ngày', XL.serial(o.to), sLbl, sDate, 'n');
-  kv('Nhân sự', o.person || 'Tất cả nhân sự', sLbl, sVal, 's', true);
+  if (!multiPpl(o)) kv('Nhân sự', o.person || 'Tất cả nhân sự', sLbl, sVal, 's', true);
   if (o.status) kv('Trạng thái', o.status, sLbl, sVal, 's', true);
   if (o.type) kv('Loại việc', o.type, sLbl, sVal, 's', true);
   r++; row([]);
@@ -2260,6 +2287,11 @@ function buildXlsx(items, o){
   kv('Tổng số công việc', items.length, sTot, sTotV, 'n');
   sts.forEach(z => { const k = stKey(z); kv(z, by[z] || 0, sStL[k], sStV[k], 'n'); });
   r++; row([]);
+  if (multiPpl(o)) {   // chọn từ 2 nhân sự: liệt kê số việc từng người
+    kv('Nhân sự', 'Số việc', sHead, sHeadC);
+    pplCounts(items, o).forEach(x => kv(x.name, x.n, sTot, sTotV, 'n'));
+    r++; row([]);
+  }
   // Bảng chi tiết
   r++; row([cell(0, 'BẢNG CÔNG VIỆC CHI TIẾT', sSec)], 22);
   r++; row(cols.map((c, i) => cell(i, c[0], sTh)), 22);   // mọi tiêu đề cột căn giữa
