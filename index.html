@@ -1439,9 +1439,8 @@ $('#tplRow').addEventListener('click', e => {
 });
 
 function resetNewForm(){
-  const keepType = store.get('lastType', '');
   NF.set({
-    type: S.cats.types.indexOf(keepType) >= 0 ? keepType : '',
+    type: '', // không tự chọn loại việc, người nhập tự chọn mỗi lần
     status: S.cats.statuses[0] || '',
     people: [] // không chọn sẵn nhân sự, người nhập tự chọn
   });
@@ -1465,7 +1464,7 @@ $('#fNew').addEventListener('submit', async e => {
     const r = await api('apiSave', d);
     upsert(S.dayItems, r); renderDay();
     store.set('lastType', d.type);
-    NF.clearText(); NF.st.people = []; NF.paint();
+    NF.clearText(); NF.st.people = []; NF.st.type = ''; NF.paint();
     $$('#tplRow .tpl').forEach(t => t.classList.remove('on'));
     $('#nDesc').focus();
     toast('Đã tạo thành công');
