@@ -2126,9 +2126,9 @@ async function exportData(){
   if (f !== t && $('#xMerge').checked) {   // nhiều ngày + bật gộp: mỗi việc chỉ liệt kê ngày bắt đầu và ngày hoàn thành
     const g = mergeRepeats(items, f, match);
     items = g.rows; stat = g.stat;
-    if (ps.length) {   // lọc trạng thái theo trạng thái cuối cùng của việc
+    if (ps.length) {   // lọc trạng thái: việc có trạng thái cuối cùng khớp, và chỉ giữ dòng có trạng thái khớp
       const keep = {}; stat.forEach(x => { if (ps.indexOf(x.status) >= 0) keep[x._g] = 1; });
-      items = items.filter(i => keep[i._g]); stat = stat.filter(x => keep[x._g]);
+      items = items.filter(i => keep[i._g] && ps.indexOf(i.status) >= 0); stat = stat.filter(x => keep[x._g]);
     }
   } else {
     items = items.filter(match);
@@ -2169,11 +2169,13 @@ function mergeRepeats(items, from, match){
     const ppl = []; g.forEach(i => i.people.forEach(p => { if (ppl.indexOf(p) < 0) ppl.push(p); }));
     stat.push(Object.assign({}, last, { people: ppl, _g: k }));
     const add = (i, lbl) => rows.push(Object.assign({}, i, { _lbl: lbl, _g: k }));
+    const cur = done ? null : Object.assign({}, first, { status: last.status });   // việc chưa xong: hiện trạng thái mới nhất
     if (!before) {
-      if (!done || done !== first) add(first, g.length > 1 ? 'Bắt đầu' : '');
+      if (!done) add(cur, g.length > 1 ? 'Bắt đầu' : '');
+      else if (done !== first) add(first, 'Bắt đầu');
       if (done) add(done, done !== first ? 'Từ ngày ' + dd(start) : '');
     } else if (done) add(done, 'Từ ngày ' + dd(start));
-    else add(first, 'Từ ngày ' + dd(start) + ' – đang xử lý');
+    else add(cur, 'Từ ngày ' + dd(start) + ' – đang xử lý');
   });
   rows.sort(ord);
   return { rows: rows, stat: stat };
