@@ -807,6 +807,7 @@ body.syncing .lshine i{opacity:1;animation:lshine 1.15s cubic-bezier(.4,0,.2,1) 
         </select></label>
         <label class="f">Tiêu đề<input type="text" id="xTitle" value="BÁO CÁO CÔNG VIỆC NGÀY" maxlength="60"></label>
         <label class="check"><input type="checkbox" id="xCust" checked> Hiện thông tin khách hàng</label>
+        <label class="check" title="Báo cáo nhiều ngày: việc chưa xong lặp lại mỗi ngày chỉ liệt kê ngày bắt đầu và ngày hoàn thành; thống kê đếm mỗi việc 1 lần"><input type="checkbox" id="xMerge" checked> Gộp việc lặp lại <small>(báo cáo nhiều ngày)</small></label>
         <div class="x-acts">
           <button type="button" class="btn primary" id="xMake">Xuất ảnh</button>
           <button type="button" class="btn dark" id="xFile">Xuất file</button>
@@ -1177,7 +1178,7 @@ const carryTag = it => it.since ? '<span class="carry" title="Việc chưa xong,
 const assnFrom = it => { const t = it.task && S.tasks && S.tasks.find(x => x.id === it.task); return t && t.date && t.date < it.date ? t.date : ''; };
 const assnTag = it => { if (!it.task) return ''; const f = assnFrom(it);
   return '<span class="assn" title="Dòng báo cáo của việc được giao' + (f ? ' ngày ' + dmy(f) : '') + '">Được giao' + (f ? ' · Từ ngày ' + dmy(f).slice(0, 5) : '') + '</span>'; };
-const descImg = it => it.desc + (it.since ? '\n(' + sinceTxt(it) + ')' : '');
+const descImg = it => it.desc + (it._lbl != null ? (it._lbl ? '\n(' + it._lbl + ')' : '') : (it.since ? '\n(' + sinceTxt(it) + ')' : ''));
 function afterSave(r){
   // Máy chủ có thể trả về "task" là cả việc giao (khi trạng thái việc giao đổi theo) hoặc chỉ là mã việc giao.
   // Dòng báo cáo luôn chỉ giữ mã; việc giao (nếu có) cập nhật vào danh sách Giao việc.
@@ -1876,6 +1877,7 @@ function drawFooter(ctx, H, pageNo, pages, stamp){
 
 async function buildImages(items, o){
   await ensureFonts();
+  const SI = o.stat || items;   // thống kê: mỗi việc 1 lần (khi gộp việc lặp lại)
   const W = IMG.W, P = IMG.PAD;
   const scratch = document.createElement('canvas').getContext('2d');
   scratch.textBaseline = 'top';
@@ -1892,7 +1894,7 @@ async function buildImages(items, o){
   });
   // chia trang
   const SUMH = 150 + 30 + 42 + 18;
-  const pcs = multiPpl(o) ? pplCounts(items, o) : [];
+  const pcs = multiPpl(o) ? pplCounts(SI, o) : [];
   scratch.font = fnt(600, 25);
   const pplLines = pcs.length ? clip(scratch, wrap(scratch, 'Theo nhân sự:  ' + pcs.map(x => x.name + ' ' + x.n + ' việc').join('   ·   '), W - 2 * P), 4, W - 2 * P) : [];
   const PPLH = pplLines.length ? pplLines.length * 38 + 18 : 0;
@@ -1915,20 +1917,20 @@ async function buildImages(items, o){
   }
   pages.push(cur);
   // tóm tắt
-  const by = {}; items.forEach(i => { by[i.status] = (by[i.status] || 0) + 1; });
+  const by = {}; SI.forEach(i => { by[i.status] = (by[i.status] || 0) + 1; });
   const sts = S.cats.statuses.slice(); Object.keys(by).forEach(s => { if (sts.indexOf(s) < 0) sts.push(s); });
   const shown = sts.slice(0, 4);
-  const tiles = [{ label: 'Tổng số việc', n: items.length, color: C.ink }].concat(
+  const tiles = [{ label: 'Tổng số việc', n: SI.length, color: C.ink }].concat(
     shown.map(s => ({ label: s, n: by[s] || 0, color: IMG_HEX[stKey(s)], soft: IMG_SOFT[stKey(s)] })));
-  const okN = items.filter(i => stKey(i.status) === 'ok').length;
-  const sum = { tiles: tiles, total: items.length, pct: items.length ? Math.round(okN * 100 / items.length) : 0,
+  const okN = SI.filter(i => stKey(i.status) === 'ok').length;
+  const sum = { tiles: tiles, total: SI.length, pct: SI.length ? Math.round(okN * 100 / SI.length) : 0,
     segs: sts.map(s => ({ n: by[s] || 0, color: IMG_HEX[stKey(s)] })) };
   const now = new Date();
   const stamp = p2(now.getHours()) + ':' + p2(now.getMinutes()) + ', ' + dmy(iso(now));
   const head = {
     title: o.title || 'BÁO CÁO CÔNG VIỆC NGÀY',
     rangeText: multi ? 'Từ ' + dmy(o.from) + ' đến ' + dmy(o.to) : fmtDay(o.from),
-    metaText: (filtText(o).replace(/   ·   /g, ' · ') || (multiPpl(o) ? o.people.length + ' nhân sự' : 'Tất cả nhân sự')) + ' · ' + items.length + ' việc' + (multi ? ' · ' + dates.length + ' ngày có việc' : '')
+    metaText: (filtText(o).replace(/   ·   /g, ' · ') || (multiPpl(o) ? o.people.length + ' nhân sự' : 'Tất cả nhân sự')) + ' · ' + SI.length + ' việc' + (multi ? ' · ' + dates.length + ' ngày có việc' : '')
   };
   const out = [];
   const scale = 1; // 1080px thật
@@ -1956,6 +1958,7 @@ async function buildImages(items, o){
 /* ---------- Ảnh kiểu bảng (giống báo cáo Excel) ---------- */
 async function buildTableImages(items, o){
   await ensureFonts();
+  const SI = o.stat || items;
   const W = 2200, P = 40, MAXH = 2600, FOOT = 80, FS = 21, LH = 29, CP = 12;
   const ctx0 = document.createElement('canvas').getContext('2d'); ctx0.textBaseline = 'top';
   let cols = [
@@ -1983,10 +1986,10 @@ async function buildTableImages(items, o){
   });
 
   // thống kê
-  const by = {}; items.forEach(i => { by[i.status] = (by[i.status] || 0) + 1; });
+  const by = {}; SI.forEach(i => { by[i.status] = (by[i.status] || 0) + 1; });
   const sts = S.cats.statuses.slice(); Object.keys(by).forEach(z => { if (sts.indexOf(z) < 0) sts.push(z); });
-  const okN = items.filter(i => stKey(i.status) === 'ok').length;
-  const pct = items.length ? Math.round(okN * 100 / items.length) : 0;
+  const okN = SI.filter(i => stKey(i.status) === 'ok').length;
+  const pct = SI.length ? Math.round(okN * 100 / SI.length) : 0;
   const pc = {};
   items.forEach(i => i.people.forEach(pp => { const r = pc[pp] = pc[pp] || { n: 0, ok: 0, bad: 0, watch: 0 }; r.n++; const k = stKey(i.status); if (r[k] != null) r[k]++; }));
   const pk = Object.keys(pc).sort((a, b) => pc[b].n - pc[a].n);
@@ -1994,7 +1997,7 @@ async function buildTableImages(items, o){
   const RH = 46, BAND1 = 150, BANDN = 100, HDR = 52, LABEL = 46;
   const leftRows = 2 + 1 + 1 + sts.length;
   const leftH = leftRows * RH;
-  const pcs = multiPpl(o) ? pplCounts(items, o) : [];
+  const pcs = multiPpl(o) ? pplCounts(SI, o) : [];
   const SUMH = Math.max(leftH, pcs.length ? (3 + pcs.length) * RH : 0);
   const start1 = BAND1 + 30 + SUMH + 34 + LABEL + HDR, startN = BANDN + 26 + LABEL + HDR, limit = MAXH - FOOT - 24;
 
@@ -2040,7 +2043,7 @@ async function buildTableImages(items, o){
     if (first) {
       // Bảng kết quả (trái)
       const lx = P, w1 = 300, w2 = 170;
-      const lrows = [['Từ ngày', dmy(o.from), null], ['Đến ngày', dmy(o.to), null], ['Kết quả làm việc', 'Số lượng', 'head'], ['Tổng số công việc', String(items.length), 'total']]
+      const lrows = [['Từ ngày', dmy(o.from), null], ['Đến ngày', dmy(o.to), null], ['Kết quả làm việc', 'Số lượng', 'head'], ['Tổng số công việc', String(SI.length), 'total']]
         .concat(sts.map(z => [z, String(by[z] || 0), z]));
       lrows.forEach((r, i) => {
         const ry = y + i * RH;
@@ -2119,11 +2122,62 @@ async function exportData(){
   if (f > t) { const x = f; f = t; t = x; $('#xFrom').value = f; $('#xTo').value = t; }
   const pp = XM.people.pick.slice(), ps = XM.status.pick.slice(), pt = XM.type.pick.slice();
   let items = await api('apiList', f, t);
-  if (pp.length) items = items.filter(i => i.people.some(p => pp.indexOf(p) >= 0));
-  if (ps.length) items = items.filter(i => ps.indexOf(i.status) >= 0);
-  if (pt.length) items = items.filter(i => pt.indexOf(i.type) >= 0);
-  const opt = { from: f, to: t, person: pp.join(', '), people: pp, status: ps.join(', '), type: pt.join(', '), title: $('#xTitle').value.trim(), cust: $('#xCust').checked };
+  const match = i => (!pp.length || i.people.some(p => pp.indexOf(p) >= 0)) && (!pt.length || pt.indexOf(i.type) >= 0);
+  let stat = null;
+  if (f !== t && $('#xMerge').checked) {   // nhiều ngày + bật gộp: mỗi việc chỉ liệt kê ngày bắt đầu và ngày hoàn thành
+    const g = mergeRepeats(items, f, match);
+    items = g.rows; stat = g.stat;
+    if (ps.length) {   // lọc trạng thái theo trạng thái cuối cùng của việc
+      const keep = {}; stat.forEach(x => { if (ps.indexOf(x.status) >= 0) keep[x._g] = 1; });
+      items = items.filter(i => keep[i._g]); stat = stat.filter(x => keep[x._g]);
+    }
+  } else {
+    items = items.filter(match);
+    if (ps.length) items = items.filter(i => ps.indexOf(i.status) >= 0);
+  }
+  const opt = { from: f, to: t, person: pp.join(', '), people: pp, status: ps.join(', '), type: pt.join(', '), title: $('#xTitle').value.trim(), cust: $('#xCust').checked, stat: stat };
   return { items: items, opt: opt, base: 'BaoCao_' + f.replace(/-/g, '') + (t !== f ? '-' + t.replace(/-/g, '') : '') };
+}
+/* GỘP VIỆC LẶP LẠI (chỉ dùng khi xuất báo cáo nhiều ngày)
+   - Việc tự chuyển: nối các dòng theo cột "Tiếp từ (ID)"; việc được giao: theo "Mã việc giao".
+   - Bắt đầu & xong trong khoảng ngày: 2 dòng (ngày bắt đầu – nhãn "Bắt đầu"; ngày hoàn thành – nhãn "Từ ngày dd/mm").
+   - Bắt đầu trong khoảng, chưa xong: 1 dòng ngày bắt đầu ("Bắt đầu").
+   - Bắt đầu trước khoảng ngày: xong -> 1 dòng ngày hoàn thành ("Từ ngày dd/mm"); chưa xong -> 1 dòng ngày đầu của khoảng ("Từ ngày dd/mm – đang xử lý").
+   - Thống kê (stat): mỗi việc 1 lần, theo trạng thái cuối cùng; nhân sự = tất cả người từng tham gia việc. */
+function mergeRepeats(items, from, match){
+  const byId = {}; items.forEach(i => { byId[i.id] = i; });
+  const rootOf = i => { let x = i, n = 0; while (x.from && byId[x.from] && n++ < 400) x = byId[x.from]; return x; };
+  const groups = {}, order = [];
+  items.forEach(i => {
+    const k = i.task ? 'T:' + i.task : 'C:' + rootOf(i).id;
+    if (!groups[k]) { groups[k] = []; order.push(k); }
+    groups[k].push(i);
+  });
+  const ord = (a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.no - b.no;
+  const rows = [], stat = [];
+  const dd = d => dmy(d).slice(0, 5);
+  order.forEach(k => {
+    const g = groups[k].sort(ord), first = g[0];
+    if (match && !g.some(match)) return;   // lọc nhân sự / loại việc theo cả chuỗi việc
+    if (g.length === 1 && !first.since && !first.from && !first.task) {   // việc thường, không lặp
+      const r = Object.assign({}, first, { _g: k }); rows.push(r); stat.push(r); return;
+    }
+    let start = first.since && first.from ? first.since : first.date;      // dòng đầu là bản chuyển tiếp -> bắt đầu từ trước
+    if (first.task) { const t = S.tasks && S.tasks.find(x => x.id === first.task); if (t && t.date && t.date < start) start = t.date; }
+    const before = start < from;
+    const done = g.find(i => stKey(i.status) === 'ok');
+    const last = done || g[g.length - 1];
+    const ppl = []; g.forEach(i => i.people.forEach(p => { if (ppl.indexOf(p) < 0) ppl.push(p); }));
+    stat.push(Object.assign({}, last, { people: ppl, _g: k }));
+    const add = (i, lbl) => rows.push(Object.assign({}, i, { _lbl: lbl, _g: k }));
+    if (!before) {
+      if (!done || done !== first) add(first, g.length > 1 ? 'Bắt đầu' : '');
+      if (done) add(done, done !== first ? 'Từ ngày ' + dd(start) : '');
+    } else if (done) add(done, 'Từ ngày ' + dd(start));
+    else add(first, 'Từ ngày ' + dd(start) + ' – đang xử lý');
+  });
+  rows.sort(ord);
+  return { rows: rows, stat: stat };
 }
 const emptyMsg = o => 'Không có công việc nào từ ' + dmy(o.from) + ' đến ' + dmy(o.to) + (o.person || o.status || o.type ? ' khớp bộ lọc đã chọn' : '') + '.';
 
@@ -2146,7 +2200,7 @@ $('#xMake').onclick = async () => {
       const name = x.base + (cvs.length > 1 ? '_' + (i + 1) + 'of' + cvs.length : '') + '.png';
       shots.push({ blob: blob, url: URL.createObjectURL(blob), name: name, file: new File([blob], name, { type: 'image/png' }) });
     }
-    renderShots(items.length);
+    renderShots((opt.stat || items).length);
   } catch(err){ fail(err); }
   finally { btn.disabled = false; btn.textContent = 'Xuất ảnh'; }
 };
@@ -2205,6 +2259,7 @@ const XL = (function(){
 })();
 
 function buildXlsx(items, o){
+  const SI = o.stat || items;
   const H = c => 'FF' + c.replace('#', '').toUpperCase();
   const KEYS = ['ok', 'bad', 'watch', 'other'];
   // fonts
@@ -2281,15 +2336,15 @@ function buildXlsx(items, o){
   if (o.type) kv('Loại việc', o.type, sLbl, sVal, 's', true);
   r++; row([]);
   // Kết quả làm việc
-  const by = {}; items.forEach(i => { by[i.status] = (by[i.status] || 0) + 1; });
+  const by = {}; SI.forEach(i => { by[i.status] = (by[i.status] || 0) + 1; });
   const sts = S.cats.statuses.slice(); Object.keys(by).forEach(z => { if (sts.indexOf(z) < 0) sts.push(z); });
   kv('Kết quả làm việc', 'Số lượng', sHead, sHeadC);
-  kv('Tổng số công việc', items.length, sTot, sTotV, 'n');
+  kv('Tổng số công việc', SI.length, sTot, sTotV, 'n');
   sts.forEach(z => { const k = stKey(z); kv(z, by[z] || 0, sStL[k], sStV[k], 'n'); });
   r++; row([]);
   if (multiPpl(o)) {   // chọn từ 2 nhân sự: liệt kê số việc từng người
     kv('Nhân sự', 'Số việc', sHead, sHeadC);
-    pplCounts(items, o).forEach(x => kv(x.name, x.n, sTot, sTotV, 'n'));
+    pplCounts(SI, o).forEach(x => kv(x.name, x.n, sTot, sTotV, 'n'));
     r++; row([]);
   }
   // Bảng chi tiết
